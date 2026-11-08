@@ -7,4 +7,9 @@ public class Peacemaker extends Guest {
         super(name);
         super.drunkennessThreshold = PEACEMAKER_THRESHOLD;
     }
+
+    @Override
+    public void reactToCheatingOrInsult(Guest from, Guest to) {
+        to.calmDownMood();
+    }
 }

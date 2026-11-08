@@ -7,4 +7,14 @@ public class Cheater extends Guest {
         super(name);
         super.drunkennessThreshold = CHEATER_THRESHOLD;
     }
+
+    @Override
+    public boolean getInsulted() {
+        return super.escalateMood();
+    }
+
+    @Override
+    public boolean getCheated() {
+        return super.calmDownMood();
+    }
 }

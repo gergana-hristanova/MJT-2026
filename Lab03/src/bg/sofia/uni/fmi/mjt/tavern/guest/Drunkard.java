@@ -7,4 +7,9 @@ public class Drunkard extends Guest {
         super(name);
         super.drunkennessThreshold = DRUNKARD_THRESHOLD;
     }
+
+    @Override
+    public boolean getInsulted() {
+        return super.escalateMood();
+    }
 }

@@ -1,61 +1,107 @@
 import bg.sofia.uni.fmi.mjt.tavern.TavernAPI;
 import bg.sofia.uni.fmi.mjt.tavern.TavernAPIImpl;
-import bg.sofia.uni.fmi.mjt.tavern.event.*;
+import bg.sofia.uni.fmi.mjt.tavern.event.Drink;
+import bg.sofia.uni.fmi.mjt.tavern.event.Leave;
+import bg.sofia.uni.fmi.mjt.tavern.event.Pay;
+import bg.sofia.uni.fmi.mjt.tavern.exception.BannedGuestException;
 import bg.sofia.uni.fmi.mjt.tavern.exception.BrawlException;
-import bg.sofia.uni.fmi.mjt.tavern.guest.Cheater;
+import bg.sofia.uni.fmi.mjt.tavern.exception.GuestAlreadyInsideException;
+import bg.sofia.uni.fmi.mjt.tavern.exception.NoSuchGuestException;
+import bg.sofia.uni.fmi.mjt.tavern.exception.UnpaidTabException;
 import bg.sofia.uni.fmi.mjt.tavern.guest.Drunkard;
-import bg.sofia.uni.fmi.mjt.tavern.guest.Hothead;
-import bg.sofia.uni.fmi.mjt.tavern.guest.Peacemaker;
 
 void main() {
-    TavernAPI tavern = new TavernAPIImpl(2);
+    TavernAPI tavern = new TavernAPIImpl(3);
+    final int guestCount = 100;
 
-    tavern.admit(new Drunkard("Митко"));
-    tavern.admit(new Hothead("Пешо"));
-    tavern.admit(new Peacemaker("Мариян"));
-    tavern.admit(new Cheater("Гошо"));
-
-    tavern.handle(new Drink("Митко", 3));
-    tavern.moodOf("Митко"); // CALM (пиенето не променя настроението)
-    tavern.tabOf("Митко");  // 6
-// 3 ракии са над прага 2 за Drunkard, така че Митко вече е пийнал
-
-    tavern.handle(new Drink("Пешо", 1));
-    tavern.moodOf("Пешо");  // CALM (1 ракия е под прага 4, Пешо е трезвен)
-
-    tavern.handle(new Insult("Пешо", "Митко"));
-    tavern.moodOf("Митко"); // TENSE
-// Drunkard реагира на обида с escalate(): CALM -> TENSE.
-// Митко е пийнал и реакцията го е влошила, затова още една стъпка: TENSE -> ANGRY.
-// Мариян се намесва: calmDown() -> TENSE. Гошо не прави нищо.
-
-    tavern.handle(new Insult("Митко", "Пешо"));
-    tavern.moodOf("Пешо");  // ANGRY
-// Пешо е Hothead и от обидата веднага става BRAWLING
-// Мариян го успокоява: calmDown() -> ANGRY.
-// Боят е предотвратен.
-
-    tavern.handle(new Leave("Мариян")); // няма сметка, излиза тихо
-    tavern.guestsInside(); // [Митко, Пешо, Гошо]
-
+    System.out.println("=== Admitting 100 guests ===");
     try {
-        tavern.handle(new Cheat("Гошо", "Пешо"));
-        // Пешо е ANGRY и от мамене escalate() два пъти го прави BRAWLING.
-        // Този път Мариян го няма и никой не го успокоява.
-    } catch (BrawlException e) {
-        System.out.println(e.getCause().getClass().getSimpleName()); // CheatingException
+        for (int i = 0; i < guestCount; i++) {
+            tavern.admit(new Drunkard(guestName(i)));
+        }
+
+        String[] inside = tavern.guestsInside();
+        check(inside.length == guestCount, "Expected 100 guests inside");
+        for (int i = 0; i < guestCount; i++) {
+            check(inside[i].equals(guestName(i)), "Admission order is incorrect");
+        }
+        System.out.println("Admission count and order: passed");
+    } catch (BannedGuestException | GuestAlreadyInsideException e) {
+        System.out.println("Unexpected admission exception: " + e.getMessage());
+        return;
     }
 
-    tavern.guestsInside(); // [Митко]
-    tavern.bannedGuests(); // [Гошо, Пешо]
+    System.out.println("=== Testing events for all guests ===");
+    try {
+        for (int i = 0; i < guestCount; i++) {
+            String name = guestName(i);
+            tavern.handle(new Drink(name, i + 1));
+            check(tavern.tabOf(name) == (i + 1) * 3, "Incorrect tab for " + name);
+            check(tavern.moodOf(name).name().equals("CALM"), "Drink changed mood for " + name);
+        }
 
-    tavern.admit(new Hothead("Пешо")); // BannedGuestException
-    tavern.admit(new Drunkard("Митко")); // GuestAlreadyInsideException
+        for (int i = 0; i < guestCount; i++) {
+            tavern.handle(new Pay(guestName(i), (i + 1) * 3));
+            check(tavern.tabOf(guestName(i)) == 0, "Payment failed for " + guestName(i));
+        }
+        System.out.println("Drink, lookup, mood, tab, and payment checks: passed");
+    } catch (BrawlException | UnpaidTabException | NoSuchGuestException e) {
+        System.out.println("Unexpected event exception: " + e.getMessage());
+        return;
+    }
 
-    tavern.handle(new Pay("Митко", 4));
-    tavern.tabOf("Митко"); // 2
+    System.out.println("=== Testing removal and compaction ===");
+    try {
+        tavern.handle(new Leave(guestName(0)));
+        tavern.handle(new Leave(guestName(49)));
+        tavern.handle(new Leave(guestName(99)));
 
-    tavern.handle(new Leave("Митко")); // UnpaidTabException
-    tavern.bannedGuests();             // [Гошо, Пешо, Митко]
-    tavern.guestsInside();             // []
+        String[] remaining = tavern.guestsInside();
+        check(remaining.length == 97, "Expected 97 guests after removals");
+        check(remaining[0].equals(guestName(1)), "First guest was not removed");
+        check(remaining[48].equals(guestName(50)), "Middle guest was not removed");
+        check(remaining[96].equals(guestName(98)), "Last guest was not removed");
+        System.out.println("Removal, ordering, and array compaction: passed");
+    } catch (BrawlException | UnpaidTabException | NoSuchGuestException e) {
+        System.out.println("Unexpected removal exception: " + e.getMessage());
+        return;
+    }
+
+    System.out.println("=== Testing expected exceptions ===");
+    try {
+        tavern.admit(new Drunkard(guestName(1)));
+        System.out.println("ERROR: duplicate guest was admitted");
+    } catch (GuestAlreadyInsideException e) {
+        System.out.println("Duplicate admission: passed");
+    } catch (BannedGuestException e) {
+        System.out.println("ERROR: duplicate guest was treated as banned");
+    }
+
+    try {
+        tavern.handle(new Drink("missing", 1));
+        System.out.println("ERROR: missing guest was used in an event");
+    } catch (NoSuchGuestException e) {
+        System.out.println("Missing guest event: passed");
+    } catch (BrawlException | UnpaidTabException e) {
+        System.out.println("ERROR: wrong exception for missing guest event");
+    }
+
+    try {
+        tavern.moodOf("missing");
+        System.out.println("ERROR: missing guest mood was returned");
+    } catch (NoSuchGuestException e) {
+        System.out.println("Missing guest lookup: passed");
+    }
+
+    System.out.println("All 100-guest checks completed.");
+}
+
+String guestName(int index) {
+    return String.format("Guest-%03d", index);
+}
+
+void check(boolean condition, String message) {
+    if (!condition) {
+        throw new AssertionError(message);
+    }
 }

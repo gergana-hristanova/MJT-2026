@@ -6,20 +6,21 @@ public enum Mood {
     ANGRY,
     BRAWLING;
 
-    // TODO SEE ABOUT DEPRECATING MAYBE
-    public static Mood escalate(Mood mood) {
-        return switch (mood) {
-            case CALM -> TENSE;
-            case TENSE -> ANGRY;
-            case ANGRY, BRAWLING -> BRAWLING;
+    public Mood escalate() {
+        return switch (this) {
+            case CALM -> Mood.TENSE;
+            case TENSE -> Mood.ANGRY;
+            case ANGRY, BRAWLING -> Mood.BRAWLING;
         };
     }
 
-    public static Mood calmDown(Mood mood) {
-        return switch (mood) {
-            case CALM, TENSE -> CALM;
-            case ANGRY -> TENSE;
-            case BRAWLING -> ANGRY;
+    public Mood calmDown() {
+        boolean calmDownIsEffective = true;
+
+        return switch (this) {
+            case CALM, TENSE -> Mood.CALM;
+            case ANGRY -> Mood.TENSE;
+            case BRAWLING -> Mood.ANGRY;
         };
     }
 }

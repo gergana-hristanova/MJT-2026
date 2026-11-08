@@ -1,16 +1,17 @@
 package bg.sofia.uni.fmi.mjt.tavern;
 
-import bg.sofia.uni.fmi.mjt.tavern.event.Event;
-import bg.sofia.uni.fmi.mjt.tavern.exception.BannedGuestException;
-import bg.sofia.uni.fmi.mjt.tavern.exception.GuestAlreadyInsideException;
+import bg.sofia.uni.fmi.mjt.tavern.event.*;
+import bg.sofia.uni.fmi.mjt.tavern.exception.*;
 import bg.sofia.uni.fmi.mjt.tavern.guest.Guest;
 import bg.sofia.uni.fmi.mjt.tavern.guest.Mood;
 import bg.sofia.uni.fmi.mjt.tavern.impl.GuestArray;
 
-public class TavernAPIImpl implements TavernAPI {
-    private GuestArray bookOfBanned;
-    private GuestArray inside;
-    private int rakiaPrice;
+import java.util.function.Consumer;
+
+public class TavernAPIImpl implements TavernAPI, TavernContext {
+    private final GuestArray bookOfBanned;
+    private final GuestArray inside;
+    private final int rakiaPrice;
 
     public TavernAPIImpl(int rakiaPrice) {
         if (rakiaPrice <= 0) {
@@ -20,6 +21,8 @@ public class TavernAPIImpl implements TavernAPI {
         }
 
         this.rakiaPrice = rakiaPrice;
+        bookOfBanned = new GuestArray();
+        inside = new GuestArray();
     }
 
     @Override
@@ -37,21 +40,30 @@ public class TavernAPIImpl implements TavernAPI {
         }
 
         guest.makeDefault();
+        inside.add(guest);
     }
 
     @Override
-    public void handle(Event event) {
-        //TODO HANDLE EVENTS
+    public void handle(Event event)
+            throws UnpaidTabException, BrawlException, NoSuchGuestException {
+        switch (event) {
+            case null -> throw new IllegalArgumentException("Cannot handle event because event is null.");
+            case Drink d -> d.happen(this);
+            case Cheat c -> c.happen(this);
+            case Insult i -> i.happen(this);
+            case Leave l -> l.happen(this);
+            case Pay p -> p.happen(this);
+        }
     }
 
     @Override
-    public Mood moodOf(String name) {
-        return inside.find(name).getMood();
+    public Mood moodOf(String name) throws NoSuchGuestException {
+        return findGuest(name).getMood();
     }
 
     @Override
-    public int tabOf(String name) {
-        return inside.find(name).getTab();
+    public int tabOf(String name) throws NoSuchGuestException {
+        return findGuest(name).getTab();
     }
 
     @Override
@@ -62,6 +74,40 @@ public class TavernAPIImpl implements TavernAPI {
     @Override
     public String[] bannedGuests() {
         return bookOfBanned.getNames();
+    }
+
+    @Override
+    public Guest findGuest(String guestName) throws NoSuchGuestException {
+        Guest guest = inside.find(guestName);
+        if (guest == null) {
+            throw new NoSuchGuestException("No guest named " + guestName + " is inside the tavern.");
+        }
+        return guest;
+    }
+
+    @Override
+    public void removeGuest(String guestName) {
+        inside.remove(guestName);
+    }
+
+    @Override
+    public void ban(Guest guest) {
+        bookOfBanned.add(guest);
+        inside.remove(guest.getName());
+    }
+
+    @Override
+    public int rakiaPrice() {
+        return rakiaPrice;
+    }
+
+    @Override
+    public void forEachGuest(Consumer<Guest> action) {
+        inside.forEach(guest -> {
+            if (!bookOfBanned.contains(guest)) {
+                action.accept(guest);
+            }
+        });
     }
 
     private boolean isBanned(Guest guest) {

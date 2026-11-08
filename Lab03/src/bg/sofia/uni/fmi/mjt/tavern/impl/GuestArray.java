@@ -3,6 +3,7 @@ package bg.sofia.uni.fmi.mjt.tavern.impl;
 import bg.sofia.uni.fmi.mjt.tavern.guest.Guest;
 
 import java.util.Arrays;
+import java.util.function.Consumer;
 
 public class GuestArray {
 
@@ -36,6 +37,10 @@ public class GuestArray {
             );
         }
 
+        if (contains(guest)) {
+            return;
+        }
+
         if (size == capacity) {
             resize();
         }
@@ -47,6 +52,11 @@ public class GuestArray {
         if (guestName == null) {
             throw new IllegalArgumentException(
                     "Cannot find guest because given guest name is null.");
+        }
+
+        if (guestName.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Cannot find guest because given guest name is blank.");
         }
 
         for (int i = 0; i < size; ++i) {
@@ -70,6 +80,37 @@ public class GuestArray {
         return find(name);
     }
 
+    public void remove(String guestName) {
+        if (guestName == null) {
+            throw new IllegalArgumentException(
+                    "Cannot remove guest because given guest name is null."
+            );
+        }
+        if (guestName.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Cannot remove guest because given guest name is blank."
+            );
+        }
+        boolean removed = false;
+        for (int i = 0; i < size; ++i) {
+            if (guestName.equals(guests[i].getName())) {
+                guests[i] = null;
+                removed = true;
+                break;
+            }
+        }
+        if (removed) {
+            Guest[] newGuests = new Guest[capacity];
+            for (int i = 0, j = 0; i < size; ++i) {
+                if (guests[i] != null) {
+                    newGuests[j++] = guests[i];
+                }
+            }
+            --size;
+            guests = newGuests;
+        }
+    }
+
     public boolean contains(String guestName) {
         return find(guestName) != null;
     }
@@ -83,5 +124,11 @@ public class GuestArray {
         capacity = (capacity == 0) ? 1 : capacity * 2;
 
         guests = Arrays.copyOf(guests, capacity);
+    }
+
+    public void forEach(Consumer<Guest> action) {
+        for (int i = 0; i < size; i++) {
+            action.accept(guests[i]);
+        }
     }
 }
