@@ -23,12 +23,19 @@ import java.util.Map;
 import java.util.Set;
 
 public class VibeOrchestrator implements VibeOrchestratorAPI {
-    private final Set<Model> registeredModels = new HashSet<>();
+    private final Set<Model> fleet = new HashSet<>();
 
     private record ScoredModel(Model model, double score) {
     }
 
     private record PromptToModelToScore(Model model, Prompt prompt, double score) {
+    }
+
+    private record MissingCapabilityResult(Capability capability, boolean hasMultipleMissingCapabilities) {
+    }
+
+    private record FleetModelStatistics(int[] capabilityCounts, Model cheapestModel,
+                                        double averageContextWindow) {
     }
 
     @Override
@@ -37,11 +44,9 @@ public class VibeOrchestrator implements VibeOrchestratorAPI {
             throw new IllegalArgumentException("Model cannot be null");
         }
 
-        if (registeredModels.contains(model)) {
+        if (!fleet.add(model)) {
             throw new ModelAlreadyExistsException("Model with the given id already exists");
         }
-
-        registeredModels.add(model);
 
         return model;
     }
@@ -52,9 +57,13 @@ public class VibeOrchestrator implements VibeOrchestratorAPI {
             throw new IllegalArgumentException("Model id cannot be null");
         }
 
-        for (Model model : registeredModels) {
+        if (modelId.isBlank()) {
+            throw new IllegalArgumentException("Model id cannot be blank");
+        }
+
+        for (Model model : fleet) {
             if (model.id().equals(modelId)) {
-                registeredModels.remove(model);
+                fleet.remove(model);
 
                 return model;
             }
@@ -73,15 +82,15 @@ public class VibeOrchestrator implements VibeOrchestratorAPI {
             throw new IllegalArgumentException("Strategy cannot be null");
         }
 
-        List<Model> eligibleModels = findEligibleModels(prompt);
-
-        if (eligibleModels.isEmpty()) {
-            throw new NoEligibleModelException("No registered models satisfy prompt constraints");
+        List<ScoredModel> scoredModels = new ArrayList<>();
+        for (Model model : fleet) {
+            if (isEligibleModel(model, prompt)) {
+                scoredModels.add(new ScoredModel(model, strategy.score(model, prompt)));
+            }
         }
 
-        List<ScoredModel> scoredModels = new ArrayList<>();
-        for (Model model : eligibleModels) {
-            scoredModels.add(new ScoredModel(model, strategy.score(model, prompt)));
+        if (scoredModels.isEmpty()) {
+            throw new NoEligibleModelException("No registered models satisfy prompt constraints");
         }
 
         rankEligibleModels(scoredModels);
@@ -119,20 +128,8 @@ public class VibeOrchestrator implements VibeOrchestratorAPI {
 
         List<Model> eligibleModels = new ArrayList<>();
 
-        for (Model model : registeredModels) {
-            boolean capabilitiesAreCovered = true;
-
-            for (Capability c : prompt.requiredCapabilities()) {
-                if (!model.capabilities().contains(c)) {
-                    capabilitiesAreCovered = false;
-                    break;
-                }
-            }
-
-            if (capabilitiesAreCovered
-                    && model.contextWindowTokens() >= prompt.estimatedTokens()
-                    && model.costPerKToken().compareTo(prompt.maxCostPerKToken()) <= 0
-                    && model.latencyMillis() <= prompt.maxLatencyMillis()) {
+        for (Model model : fleet) {
+            if (isEligibleModel(model, prompt)) {
                 eligibleModels.add(model);
             }
         }
@@ -140,6 +137,26 @@ public class VibeOrchestrator implements VibeOrchestratorAPI {
         Collections.sort(eligibleModels);
 
         return List.copyOf(eligibleModels);
+    }
+
+    private static boolean isEligibleModel(Model model, Prompt prompt) {
+        return isSatisfactoryModel(model, prompt) && isCapableModel(model, prompt);
+    }
+
+    private static boolean isSatisfactoryModel(Model model, Prompt prompt) {
+        return model.contextWindowTokens() >= prompt.estimatedTokens()
+                && model.costPerKToken().compareTo(prompt.maxCostPerKToken()) <= 0
+                && model.latencyMillis() <= prompt.maxLatencyMillis();
+    }
+
+    private static boolean isCapableModel(Model model, Prompt prompt) {
+        for (Capability capability : prompt.requiredCapabilities()) {
+            if (!model.capabilities().contains(capability)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     @Override
@@ -166,9 +183,8 @@ public class VibeOrchestrator implements VibeOrchestratorAPI {
                                          List<String> unassignedPromptIds,
                                          List<PromptToModelToScore> promptToModelToScores,
                                          Map<String, String> assignedPromptToModel) {
-        Set<String> assignedPromptIds = new HashSet<>();
         Map<String, Integer> modelIdsToCapacity = new HashMap<>();
-        for (Model model : registeredModels) {
+        for (Model model : fleet) {
             modelIdsToCapacity.put(model.id(), model.capacity());
         }
 
@@ -178,8 +194,7 @@ public class VibeOrchestrator implements VibeOrchestratorAPI {
             String modelId = pms.model().id();
             int remainingCapacity = modelIdsToCapacity.get(modelId);
 
-            if (!assignedPromptIds.contains(promptId) && remainingCapacity > 0) {
-                assignedPromptIds.add(promptId);
+            if (!assignedPromptToModel.containsKey(promptId) && remainingCapacity > 0) {
                 assignedPromptToModel.put(promptId, modelId);
                 modelIdsToCapacity.put(modelId, remainingCapacity - 1);
                 totalScore += pms.score();
@@ -187,7 +202,7 @@ public class VibeOrchestrator implements VibeOrchestratorAPI {
         }
 
         for (Prompt prompt : prompts) {
-            if (!assignedPromptIds.contains(prompt.id())) {
+            if (!assignedPromptToModel.containsKey(prompt.id())) {
                 unassignedPromptIds.add(prompt.id());
             }
         }
@@ -218,11 +233,12 @@ public class VibeOrchestrator implements VibeOrchestratorAPI {
                                       ScoringStrategy strategy,
                                       List<PromptToModelToScore> promptToModelToScores) {
         for (Prompt prompt : prompts) {
-            List<Model> eligibleModels = findEligibleModels(prompt);
-            for (Model model : eligibleModels) {
-                promptToModelToScores.add(
-                        new PromptToModelToScore(model, prompt, strategy.score(model, prompt))
-                );
+            for (Model model : fleet) {
+                if (isEligibleModel(model, prompt)) {
+                    promptToModelToScores.add(
+                            new PromptToModelToScore(model, prompt, strategy.score(model, prompt))
+                    );
+                }
             }
         }
     }
@@ -245,16 +261,218 @@ public class VibeOrchestrator implements VibeOrchestratorAPI {
 
     @Override
     public BatchAssignment routeBatchOptimal(List<Prompt> prompts, ScoringStrategy strategy) {
-        throw new UnsupportedOperationException("Method not implemented");
+        throw new UnsupportedOperationException("routeBatchOptimal method is not implemented");
     }
 
     @Override
     public List<CapabilityGap> analyzeCapabilityGaps(List<Prompt> prompts, int limit) {
-        return List.of();
+        validateAnalyzeCapabilityGapsInput(prompts, limit);
+
+        Map<Capability, Integer> capabilityGapsMap = new HashMap<>();
+        Set<Capability> providedCapabilities = new HashSet<>();
+        for (Model model : fleet) {
+            providedCapabilities.addAll(model.capabilities());
+        }
+
+        fillCompatibilityGapsMap(prompts, providedCapabilities, capabilityGapsMap);
+
+        List<CapabilityGap> capabilityGaps = createCapabilityGaps(capabilityGapsMap);
+
+        int resultSize = Math.min(limit, capabilityGaps.size());
+
+        return List.copyOf(capabilityGaps.subList(0, resultSize));
+    }
+
+    private void fillCompatibilityGapsMap(List<Prompt> prompts,
+                                          Set<Capability> providedCapabilities,
+                                          Map<Capability, Integer> capabilityGapsMap) {
+        for (Prompt prompt : prompts) {
+            Set<Capability> unlockedCapabilities
+                    = findUnlockedCapabilitiesForPrompt(prompt, providedCapabilities);
+            for (Capability capability : unlockedCapabilities) {
+                capabilityGapsMap.putIfAbsent(capability, 0);
+                capabilityGapsMap.put(capability, capabilityGapsMap.get(capability) + 1);
+            }
+        }
+    }
+
+    private Set<Capability> findUnlockedCapabilitiesForPrompt(Prompt prompt,
+                                                              Set<Capability> providedCapabilities) {
+        boolean isCurrentlyRoutable = false;
+        Set<Capability> unlockedCapabilities = new HashSet<>();
+
+        for (Model model : fleet) {
+            if (!isSatisfactoryModel(model, prompt)) {
+                continue;
+            }
+
+            MissingCapabilityResult missingCapabilityResult = findSingleMissingCapability(prompt, model);
+            if (missingCapabilityResult.hasMultipleMissingCapabilities()) {
+                continue;
+            }
+
+            Capability missingCapability = missingCapabilityResult.capability();
+            if (missingCapability == null) {
+                isCurrentlyRoutable = true;
+                break;
+            }
+            if (!providedCapabilities.contains(missingCapability)) {
+                unlockedCapabilities.add(missingCapability);
+            }
+        }
+
+        if (isCurrentlyRoutable) {
+            return Set.of();
+        }
+
+        return unlockedCapabilities;
+    }
+
+    private static MissingCapabilityResult findSingleMissingCapability(Prompt prompt, Model model) {
+        Capability singleMissingCapability = null;
+        for (Capability capability : prompt.requiredCapabilities()) {
+            if (!model.capabilities().contains(capability)) {
+                if (singleMissingCapability != null) {
+                    return new MissingCapabilityResult(null, true);
+                }
+
+                singleMissingCapability = capability;
+            }
+        }
+
+        return new MissingCapabilityResult(singleMissingCapability, false);
+    }
+
+    private static List<CapabilityGap> createCapabilityGaps(Map<Capability, Integer> capabilityGapsMap) {
+        List<CapabilityGap> capabilityGaps = new ArrayList<>();
+        for (Map.Entry<Capability, Integer> capabilityPair : capabilityGapsMap.entrySet()) {
+            capabilityGaps.add(new CapabilityGap(capabilityPair.getKey(), capabilityPair.getValue()));
+        }
+
+        capabilityGaps.sort(new Comparator<CapabilityGap>() {
+            @Override
+            public int compare(CapabilityGap first, CapabilityGap second) {
+                int result = Integer.compare(second.unlockedPromptCount(), first.unlockedPromptCount());
+                if (result == 0) {
+                    result = first.capability().compareTo(second.capability());
+                }
+                return result;
+            }
+        });
+        return capabilityGaps;
+    }
+
+    private static void validateAnalyzeCapabilityGapsInput(List<Prompt> prompts, int limit) {
+        if (prompts == null) {
+            throw new IllegalArgumentException("Prompts list cannot be null");
+        }
+
+        for (Prompt prompt : prompts) {
+            if (prompt == null) {
+                throw new IllegalArgumentException("Prompts list cannot contain null");
+            }
+        }
+
+        if (limit <= 0) {
+            throw new IllegalArgumentException("Limit must be positive");
+        }
     }
 
     @Override
     public FleetStatistics getFleetStatistics(List<Prompt> observedPrompts) {
-        return null;
+        validateObservedPrompts(observedPrompts);
+
+        FleetModelStatistics modelStatistics = calculateFleetModelStatistics();
+        int[] demandedCapabilityCounts = countDemandedCapabilities(observedPrompts);
+        Model cheapestModel = modelStatistics.cheapestModel();
+        String cheapestModelId = null;
+        if (cheapestModel != null) {
+            cheapestModelId = cheapestModel.id();
+        }
+
+        return new FleetStatistics(
+                fleet.size(),
+                mostFrequentCapability(modelStatistics.capabilityCounts()),
+                mostFrequentCapability(demandedCapabilityCounts),
+                cheapestModelId,
+                modelStatistics.averageContextWindow());
+    }
+
+    private FleetModelStatistics calculateFleetModelStatistics() {
+        int[] capabilityCounts = new int[Capability.values().length];
+        Model cheapestModel = null;
+        double totalContextWindow = 0;
+
+        for (Model model : fleet) {
+            totalContextWindow += model.contextWindowTokens();
+            for (Capability capability : model.capabilities()) {
+                capabilityCounts[capability.ordinal()]++;
+            }
+
+            if (isCheaperThan(model, cheapestModel)) {
+                cheapestModel = model;
+            }
+        }
+
+        double averageContextWindow = 0.0;
+        if (!fleet.isEmpty()) {
+            averageContextWindow = totalContextWindow / fleet.size();
+        }
+
+        return new FleetModelStatistics(capabilityCounts, cheapestModel, averageContextWindow);
+    }
+
+    private static boolean isCheaperThan(Model model, Model currentCheapest) {
+        if (currentCheapest == null) {
+            return true;
+        }
+
+        int costComparison = model.costPerKToken().compareTo(currentCheapest.costPerKToken());
+        if (costComparison < 0) {
+            return true;
+        }
+        if (costComparison > 0) {
+            return false;
+        }
+
+        return model.id().compareTo(currentCheapest.id()) < 0;
+    }
+
+    private static int[] countDemandedCapabilities(List<Prompt> observedPrompts) {
+        int[] capabilityCounts = new int[Capability.values().length];
+
+        for (Prompt prompt : observedPrompts) {
+            for (Capability capability : prompt.requiredCapabilities()) {
+                capabilityCounts[capability.ordinal()]++;
+            }
+        }
+
+        return capabilityCounts;
+    }
+
+    private static Capability mostFrequentCapability(int[] capabilityCounts) {
+        Capability mostFrequent = null;
+        int highestCount = 0;
+
+        for (Capability capability : Capability.values()) {
+            int count = capabilityCounts[capability.ordinal()];
+            if (count > highestCount) {
+                mostFrequent = capability;
+                highestCount = count;
+            }
+        }
+
+        return mostFrequent;
+    }
+
+    private static void validateObservedPrompts(List<Prompt> observedPrompts) {
+        if (observedPrompts == null) {
+            throw new IllegalArgumentException("Observed prompts list cannot be null");
+        }
+        for (Prompt prompt : observedPrompts) {
+            if (prompt == null) {
+                throw new IllegalArgumentException("Observed prompts list cannot contain null");
+            }
+        }
     }
 }

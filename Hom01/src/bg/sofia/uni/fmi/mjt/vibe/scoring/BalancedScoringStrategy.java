@@ -28,7 +28,7 @@ public class BalancedScoringStrategy implements ScoringStrategy {
 
         double headroomScore = Math.min(
                 1.0,
-                (double) model.contextWindowTokens() / (2 * prompt.estimatedTokens())
+                (double) model.contextWindowTokens() / (2.0 * prompt.estimatedTokens())
         );
 
         return COST_SCORE_WEIGHT * costScore
