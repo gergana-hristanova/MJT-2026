@@ -23,7 +23,9 @@ public record Student(String facultyNumber, String name) {
 
     @Override
     public boolean equals(Object o) {
-        if (o == null || getClass() != o.getClass()) return false;
+        if (o == null || getClass() != o.getClass()) {
+            return false;
+        }
         Student student = (Student) o;
         return Objects.equals(facultyNumber, student.facultyNumber);
     }

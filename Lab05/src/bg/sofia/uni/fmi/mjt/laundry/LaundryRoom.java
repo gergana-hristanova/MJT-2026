@@ -6,15 +6,11 @@ import bg.sofia.uni.fmi.mjt.laundry.exception.EmptyQueueException;
 import bg.sofia.uni.fmi.mjt.laundry.garment.Garment;
 import bg.sofia.uni.fmi.mjt.laundry.program.WashProgram;
 
-import java.util.ArrayDeque;
-import java.util.Deque;
-import java.util.HashMap;
-import java.util.Iterator;
-import java.util.List;
+import java.util.*;
 
 public class LaundryRoom implements LaundryRoomAPI {
     private final Deque<WashJob<? extends Garment>> scheduledWashes;
-    private final HashMap<String, Integer> ownersAndTokens;
+    private final Map<String, Integer> ownersAndTokens;
 
     public LaundryRoom() {
         scheduledWashes = new ArrayDeque<>();
