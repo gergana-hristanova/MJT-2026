@@ -9,20 +9,17 @@ import bg.sofia.uni.fmi.mjt.vibe.exceptions.NoEligibleModelException;
 import bg.sofia.uni.fmi.mjt.vibe.scoring.ScoringStrategy;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 
 public final class SinglePromptRouter implements PromptRouter<Prompt, RoutingResult> {
     private final ModelFleet modelFleet;
-    private final EligibilityPolicy eligibilityPolicy;
 
     record ScoredModel(Model model, double score) {
     }
 
-    public SinglePromptRouter(ModelFleet modelFleet, EligibilityPolicy eligibilityPolicy) {
+    public SinglePromptRouter(ModelFleet modelFleet) {
         this.modelFleet = modelFleet;
-        this.eligibilityPolicy = eligibilityPolicy;
     }
 
     @Override
@@ -37,7 +34,7 @@ public final class SinglePromptRouter implements PromptRouter<Prompt, RoutingRes
 
         List<ScoredModel> scoredModels = new ArrayList<>();
         for (Model model : modelFleet.copyOfModels()) {
-            if (eligibilityPolicy.isEligible(model, prompt)) {
+            if (EligibilityPolicy.isEligible(model, prompt)) {
                 scoredModels.add(new ScoredModel(model, strategy.score(model, prompt)));
             }
         }
@@ -55,22 +52,6 @@ public final class SinglePromptRouter implements PromptRouter<Prompt, RoutingRes
         }
 
         return new RoutingResult(prompt, chosen.model(), chosen.score(), alternatives);
-    }
-
-    public List<Model> findEligibleModels(Prompt prompt) {
-        if (prompt == null) {
-            throw new IllegalArgumentException("Prompt cannot be null");
-        }
-
-        List<Model> eligibleModels = new ArrayList<>();
-        for (Model model : modelFleet.copyOfModels()) {
-            if (eligibilityPolicy.isEligible(model, prompt)) {
-                eligibleModels.add(model);
-            }
-        }
-
-        Collections.sort(eligibleModels);
-        return List.copyOf(eligibleModels);
     }
 
     private static void rank(List<ScoredModel> scoredModels) {

@@ -2,32 +2,38 @@ package bg.sofia.uni.fmi.mjt.vibe;
 
 import bg.sofia.uni.fmi.mjt.vibe.analysis.CapabilityGapAnalyzer;
 import bg.sofia.uni.fmi.mjt.vibe.analysis.FleetStatisticsAnalyzer;
+
 import bg.sofia.uni.fmi.mjt.vibe.api.VibeOrchestratorAPI;
+
 import bg.sofia.uni.fmi.mjt.vibe.entity.BatchAssignment;
 import bg.sofia.uni.fmi.mjt.vibe.entity.CapabilityGap;
 import bg.sofia.uni.fmi.mjt.vibe.entity.FleetStatistics;
 import bg.sofia.uni.fmi.mjt.vibe.entity.Model;
 import bg.sofia.uni.fmi.mjt.vibe.entity.Prompt;
 import bg.sofia.uni.fmi.mjt.vibe.entity.RoutingResult;
-import bg.sofia.uni.fmi.mjt.vibe.routers.BatchAssignmentRouter;
+
+import bg.sofia.uni.fmi.mjt.vibe.routers.BatchPromptRouter;
+import bg.sofia.uni.fmi.mjt.vibe.routers.PromptRouter;
 import bg.sofia.uni.fmi.mjt.vibe.routers.SinglePromptRouter;
+
 import bg.sofia.uni.fmi.mjt.vibe.scoring.ScoringStrategy;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 public class VibeOrchestrator implements VibeOrchestratorAPI {
     private final ModelFleet modelFleet;
-    private final SinglePromptRouter singlePromptRouter;
-    private final BatchAssignmentRouter batchAssignmentRouter;
+    private final PromptRouter<Prompt, RoutingResult> singlePromptRouter;
+    private final PromptRouter<List<Prompt>, BatchAssignment> batchPromptRouter;
     private final CapabilityGapAnalyzer capabilityGapAnalyzer;
     private final FleetStatisticsAnalyzer fleetStatisticsAnalyzer;
 
     public VibeOrchestrator() {
         modelFleet = new ModelFleet();
-        EligibilityPolicy eligibilityPolicy = new EligibilityPolicy();
-        singlePromptRouter = new SinglePromptRouter(modelFleet, eligibilityPolicy);
-        batchAssignmentRouter = new BatchAssignmentRouter(modelFleet, eligibilityPolicy);
-        capabilityGapAnalyzer = new CapabilityGapAnalyzer(modelFleet, eligibilityPolicy);
+        singlePromptRouter = new SinglePromptRouter(modelFleet);
+        batchPromptRouter = new BatchPromptRouter(modelFleet);
+        capabilityGapAnalyzer = new CapabilityGapAnalyzer(modelFleet);
         fleetStatisticsAnalyzer = new FleetStatisticsAnalyzer(modelFleet);
     }
 
@@ -48,12 +54,24 @@ public class VibeOrchestrator implements VibeOrchestratorAPI {
 
     @Override
     public List<Model> findEligibleModels(Prompt prompt) {
-        return singlePromptRouter.findEligibleModels(prompt);
+        if (prompt == null) {
+            throw new IllegalArgumentException("Prompt cannot be null");
+        }
+
+        List<Model> eligibleModels = new ArrayList<>();
+        for (Model model : modelFleet.copyOfModels()) {
+            if (EligibilityPolicy.isEligible(model, prompt)) {
+                eligibleModels.add(model);
+            }
+        }
+
+        Collections.sort(eligibleModels);
+        return List.copyOf(eligibleModels);
     }
 
     @Override
     public BatchAssignment routeBatch(List<Prompt> prompts, ScoringStrategy strategy) {
-        return batchAssignmentRouter.route(prompts, strategy);
+        return batchPromptRouter.route(prompts, strategy);
     }
 
     @Override

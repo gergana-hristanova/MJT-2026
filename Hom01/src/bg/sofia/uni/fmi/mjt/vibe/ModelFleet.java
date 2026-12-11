@@ -12,7 +12,7 @@ import java.util.Set;
 public final class ModelFleet {
     private final Set<Model> models = new HashSet<>();
 
-    Model register(Model model) {
+    public Model register(Model model) {
         if (model == null) {
             throw new IllegalArgumentException("Model cannot be null");
         }
@@ -24,7 +24,7 @@ public final class ModelFleet {
         return model;
     }
 
-    Model deregister(String modelId) {
+    public Model deregister(String modelId) {
         if (modelId == null) {
             throw new IllegalArgumentException("Model id cannot be null");
         }

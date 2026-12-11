@@ -13,16 +13,14 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-public final class BatchAssignmentRouter implements PromptRouter<List<Prompt>, BatchAssignment> {
+public final class BatchPromptRouter implements PromptRouter<List<Prompt>, BatchAssignment> {
     private final ModelFleet modelFleet;
-    private final EligibilityPolicy eligibilityPolicy;
 
     record PromptModelScore(Model model, Prompt prompt, double score) {
     }
 
-    public BatchAssignmentRouter(ModelFleet modelFleet, EligibilityPolicy eligibilityPolicy) {
+    public BatchPromptRouter(ModelFleet modelFleet) {
         this.modelFleet = modelFleet;
-        this.eligibilityPolicy = eligibilityPolicy;
     }
 
     @Override
@@ -59,7 +57,7 @@ public final class BatchAssignmentRouter implements PromptRouter<List<Prompt>, B
                                      List<PromptModelScore> pairs) {
         for (Prompt prompt : prompts) {
             for (Model model : models) {
-                if (eligibilityPolicy.isEligible(model, prompt)) {
+                if (EligibilityPolicy.isEligible(model, prompt)) {
                     pairs.add(new PromptModelScore(model, prompt, strategy.score(model, prompt)));
                 }
             }

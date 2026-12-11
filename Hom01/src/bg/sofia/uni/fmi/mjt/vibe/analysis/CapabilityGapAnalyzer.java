@@ -17,11 +17,12 @@ import java.util.Set;
 
 public final class CapabilityGapAnalyzer {
     private final ModelFleet modelFleet;
-    private final EligibilityPolicy eligibilityPolicy;
 
-    public CapabilityGapAnalyzer(ModelFleet modelFleet, EligibilityPolicy eligibilityPolicy) {
+    private record MissingCapabilityResult(Capability capability, boolean hasMultipleMissingCapabilities) {
+    }
+
+    public CapabilityGapAnalyzer(ModelFleet modelFleet) {
         this.modelFleet = modelFleet;
-        this.eligibilityPolicy = eligibilityPolicy;
     }
 
     public List<CapabilityGap> analyze(List<Prompt> prompts, int limit) {
@@ -75,7 +76,7 @@ public final class CapabilityGapAnalyzer {
         boolean currentlyRoutable = false;
 
         for (Model model : models) {
-            if (!eligibilityPolicy.satisfiesNonCapabilityConstraints(model, prompt)) {
+            if (!EligibilityPolicy.satisfiesNonCapabilityConstraints(model, prompt)) {
                 continue;
             }
 
@@ -129,8 +130,5 @@ public final class CapabilityGapAnalyzer {
         if (limit <= 0) {
             throw new IllegalArgumentException("Limit must be positive");
         }
-    }
-
-    private record MissingCapabilityResult(Capability capability, boolean hasMultipleMissingCapabilities) {
     }
 }
