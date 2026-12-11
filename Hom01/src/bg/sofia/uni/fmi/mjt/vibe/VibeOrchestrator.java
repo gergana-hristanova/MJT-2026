@@ -1,7 +1,7 @@
 package bg.sofia.uni.fmi.mjt.vibe;
 
-import bg.sofia.uni.fmi.mjt.vibe.analyzers.CapabilityGapAnalyzer;
-import bg.sofia.uni.fmi.mjt.vibe.analyzers.FleetStatisticsAnalyzer;
+import bg.sofia.uni.fmi.mjt.vibe.analysis.CapabilityGapAnalyzer;
+import bg.sofia.uni.fmi.mjt.vibe.analysis.FleetStatisticsAnalyzer;
 import bg.sofia.uni.fmi.mjt.vibe.api.VibeOrchestratorAPI;
 import bg.sofia.uni.fmi.mjt.vibe.entity.BatchAssignment;
 import bg.sofia.uni.fmi.mjt.vibe.entity.CapabilityGap;

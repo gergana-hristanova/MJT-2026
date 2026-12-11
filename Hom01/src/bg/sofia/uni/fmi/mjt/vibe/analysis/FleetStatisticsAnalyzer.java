@@ -1,4 +1,4 @@
-package bg.sofia.uni.fmi.mjt.vibe.analyzers;
+package bg.sofia.uni.fmi.mjt.vibe.analysis;
 
 import bg.sofia.uni.fmi.mjt.vibe.ModelFleet;
 import bg.sofia.uni.fmi.mjt.vibe.entity.Capability;
@@ -8,7 +8,7 @@ import bg.sofia.uni.fmi.mjt.vibe.entity.Prompt;
 
 import java.util.List;
 
-final class FleetStatisticsAnalyzer {
+public final class FleetStatisticsAnalyzer {
     private final ModelFleet modelFleet;
 
     private record ModelStatistics(Capability mostCommonCapability,
@@ -16,11 +16,11 @@ final class FleetStatisticsAnalyzer {
                                    double averageContextWindow) {
     }
 
-    FleetStatisticsAnalyzer(ModelFleet modelFleet) {
+    public FleetStatisticsAnalyzer(ModelFleet modelFleet) {
         this.modelFleet = modelFleet;
     }
 
-    FleetStatistics analyze(List<Prompt> observedPrompts) {
+    public FleetStatistics analyze(List<Prompt> observedPrompts) {
         validateObservedPrompts(observedPrompts);
         List<Model> models = modelFleet.copyOfModels();
         ModelStatistics modelStatistics = calculateModelStatistics(models);

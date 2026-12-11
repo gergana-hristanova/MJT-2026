@@ -1,4 +1,4 @@
-package bg.sofia.uni.fmi.mjt.vibe.analyzers;
+package bg.sofia.uni.fmi.mjt.vibe.analysis;
 
 import bg.sofia.uni.fmi.mjt.vibe.EligibilityPolicy;
 import bg.sofia.uni.fmi.mjt.vibe.ModelFleet;
@@ -15,16 +15,16 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-final class CapabilityGapAnalyzer {
+public final class CapabilityGapAnalyzer {
     private final ModelFleet modelFleet;
     private final EligibilityPolicy eligibilityPolicy;
 
-    CapabilityGapAnalyzer(ModelFleet modelFleet, EligibilityPolicy eligibilityPolicy) {
+    public CapabilityGapAnalyzer(ModelFleet modelFleet, EligibilityPolicy eligibilityPolicy) {
         this.modelFleet = modelFleet;
         this.eligibilityPolicy = eligibilityPolicy;
     }
 
-    List<CapabilityGap> analyze(List<Prompt> prompts, int limit) {
+    public List<CapabilityGap> analyze(List<Prompt> prompts, int limit) {
         validateInput(prompts, limit);
 
         List<Model> models = modelFleet.copyOfModels();
