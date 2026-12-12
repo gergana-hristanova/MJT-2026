@@ -4,11 +4,9 @@ import bg.sofia.uni.fmi.mjt.vibe.ModelFleet;
 import bg.sofia.uni.fmi.mjt.vibe.entity.Capability;
 import bg.sofia.uni.fmi.mjt.vibe.entity.FleetStatistics;
 import bg.sofia.uni.fmi.mjt.vibe.entity.Model;
-import bg.sofia.uni.fmi.mjt.vibe.entity.Prompt;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
