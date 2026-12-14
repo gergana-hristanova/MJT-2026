@@ -5,6 +5,7 @@ import bg.sofia.uni.fmi.mjt.boardgames.model.BoardGame;
 import java.io.IOException;
 import java.io.Reader;
 import java.util.List;
+import java.util.Objects;
 
 public class BoardGameLoader {
 
@@ -27,9 +28,10 @@ public class BoardGameLoader {
         }
 
         return reader.readAllLines().stream()
-                .dropWhile(line -> line.startsWith("ID"))
-                .filter(line -> !line.isEmpty())
+                .skip(1)
+                .filter(line -> !line.isBlank())
                 .map(BoardGame::tryOf)
+                .filter(Objects::nonNull)
                 .toList();
     }
 }

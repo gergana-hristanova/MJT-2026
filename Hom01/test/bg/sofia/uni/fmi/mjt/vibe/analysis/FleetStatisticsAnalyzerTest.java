@@ -4,6 +4,7 @@ import bg.sofia.uni.fmi.mjt.vibe.ModelFleet;
 import bg.sofia.uni.fmi.mjt.vibe.entity.Capability;
 import bg.sofia.uni.fmi.mjt.vibe.entity.FleetStatistics;
 import bg.sofia.uni.fmi.mjt.vibe.entity.Model;
+import bg.sofia.uni.fmi.mjt.vibe.entity.Prompt;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -61,6 +62,52 @@ public class FleetStatisticsAnalyzerTest {
                 "Expected equal costs to be broken by ascending model id");
     }
 
+    @Test
+    public void testCapabilityTiesUseDeclarationOrderAndAverageContextIsCalculated() {
+        ModelFleet modelFleet = new ModelFleet();
+        modelFleet.register(createModel(
+                "vision-model", Set.of(Capability.VISION), "1", 30000));
+        modelFleet.register(createModel(
+                "coding-vision-model", Set.of(Capability.CODING, Capability.VISION), "2", 10000));
+        modelFleet.register(createModel(
+                "coding-model", Set.of(Capability.CODING), "0.5", 20000));
+        FleetStatisticsAnalyzer analyzer = new FleetStatisticsAnalyzer(modelFleet);
+
+        FleetStatistics statistics = analyzer.analyze(List.of(
+                createPrompt("coding-request", Capability.CODING),
+                createPrompt("vision-request", Capability.VISION)));
+
+        assertEquals(Capability.CODING, statistics.mostCommonCapability(),
+                "Expected offered-capability ties to use enum declaration order");
+        assertEquals(Capability.CODING, statistics.mostDemandedCapability(),
+                "Expected demanded-capability ties to use enum declaration order");
+        assertEquals("coding-model", statistics.cheapestModelId());
+        assertEquals(20000.0, statistics.averageContextWindow(), 1e-10);
+    }
+
+    @Test
+    public void testModelAndPromptStatisticsHaveIndependentEmptyConditions() {
+        ModelFleet populatedFleet = new ModelFleet();
+        populatedFleet.register(createModel("coding-model", "1"));
+        FleetStatisticsAnalyzer populatedAnalyzer = new FleetStatisticsAnalyzer(populatedFleet);
+
+        assertEquals(new FleetStatistics(
+                        1, Capability.CODING, null, "coding-model", 10000.0),
+                populatedAnalyzer.analyze(List.of()),
+                "Expected empty observations not to affect model statistics");
+
+        FleetStatisticsAnalyzer emptyAnalyzer = new FleetStatisticsAnalyzer(new ModelFleet());
+        FleetStatistics statistics = emptyAnalyzer.analyze(List.of(
+                createPrompt("vision-1", Capability.VISION),
+                createPrompt("vision-2", Capability.VISION),
+                createPrompt("coding-1", Capability.CODING)));
+
+        assertEquals(new FleetStatistics(
+                        0, null, Capability.VISION, null, 0.0),
+                statistics,
+                "Expected an empty fleet not to affect demanded-capability statistics");
+    }
+
     private static Model createModel(String id, String costPerKToken) {
         return new Model(
                 id,
@@ -70,5 +117,23 @@ public class FleetStatisticsAnalyzerTest {
                 10000,
                 0.8,
                 1);
+    }
+
+    private static Model createModel(String id,
+                                     Set<Capability> capabilities,
+                                     String costPerKToken,
+                                     int contextWindowTokens) {
+        return new Model(
+                id,
+                capabilities,
+                new BigDecimal(costPerKToken),
+                500,
+                contextWindowTokens,
+                0.8,
+                1);
+    }
+
+    private static Prompt createPrompt(String id, Capability capability) {
+        return new Prompt(id, Set.of(capability), 1000, new BigDecimal("5"), 1000);
     }
 }

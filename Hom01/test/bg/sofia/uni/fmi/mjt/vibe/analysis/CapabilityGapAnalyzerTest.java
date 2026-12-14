@@ -87,6 +87,37 @@ public class CapabilityGapAnalyzerTest {
                 "Expected result to contain only the highest-ranked gaps");
     }
 
+    @Test
+    public void testAnalyzeCountsOnlySingleMissingCapabilitiesForUnroutablePrompts() {
+        ModelFleet modelFleet = new ModelFleet();
+        modelFleet.register(new Model(
+                "coding-model",
+                Set.of(Capability.CODING),
+                new BigDecimal("1"),
+                100,
+                5000,
+                0.8,
+                1));
+        CapabilityGapAnalyzer analyzer = new CapabilityGapAnalyzer(modelFleet);
+
+        List<Prompt> prompts = List.of(
+                new Prompt("routable", Set.of(Capability.CODING), 1000, new BigDecimal("5"), 1000),
+                new Prompt("one-missing", Set.of(Capability.CODING, Capability.VISION),
+                        1000, new BigDecimal("5"), 1000),
+                new Prompt("two-missing", Set.of(Capability.CODING, Capability.VISION, Capability.AUDIO),
+                        1000, new BigDecimal("5"), 1000),
+                new Prompt("too-large", Set.of(Capability.CODING, Capability.VISION),
+                        6000, new BigDecimal("5"), 1000),
+                new Prompt("too-expensive", Set.of(Capability.CODING, Capability.VISION),
+                        1000, new BigDecimal("0.5"), 1000),
+                new Prompt("too-slow", Set.of(Capability.CODING, Capability.VISION),
+                        1000, new BigDecimal("5"), 99));
+
+        assertEquals(List.of(new CapabilityGap(Capability.VISION, 1)),
+                analyzer.analyze(prompts, 10),
+                "Expected only the capability that alone prevents an otherwise-eligible prompt");
+    }
+
     private static CapabilityGapAnalyzer createAnalyzer() {
         ModelFleet modelFleet = new ModelFleet();
         modelFleet.register(new Model(

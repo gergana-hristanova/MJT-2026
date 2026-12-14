@@ -51,10 +51,6 @@ public final class BatchPromptRouter implements PromptRouter<List<Prompt>, Batch
         return new BatchAssignment(assignments, unassignedPromptIds, totalScore);
     }
 
-    public BatchAssignment routeOptimal(List<Prompt> prompts, ScoringStrategy strategy) {
-        
-    }
-
     private void pairPromptsToModels(List<Prompt> prompts,
                                      ScoringStrategy strategy,
                                      List<Model> models,

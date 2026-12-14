@@ -29,35 +29,36 @@ public record BoardGame(
         if (id <= 0) {
             throw new IllegalArgumentException("Id must be positive");
         }
-
+        if (name == null) {
+            throw new IllegalArgumentException("Name cannot be null");
+        }
+        if (name.isBlank()) {
+            throw new IllegalArgumentException("Name cannot be blank");
+        }
         if (bggRank <= 0) {
             throw new IllegalArgumentException("Bgg rank must be positive");
         }
-
         if (minPlayers < 0) {
             throw new IllegalArgumentException("Min players must be zero or positive");
         }
-
         if (maxPlayers < 0) {
             throw new IllegalArgumentException("Max players must be zero or positive");
         }
-
         if (playTime < 0) {
             throw new IllegalArgumentException("Play time must be zero or positive");
         }
-
         if (minAge < 0) {
             throw new IllegalArgumentException("Min age must be zero or positive");
         }
-
         if (usersRated < 0) {
             throw new IllegalArgumentException("Users rated must be zero or positive");
         }
-
+        if (ownedUsers < 0) {
+            throw new IllegalArgumentException("Owned users must be zero or positive");
+        }
         if (!(0 <= ratingAverage && ratingAverage <= MAX_RATING_AVERAGE)) {
             throw new IllegalArgumentException("Rating average must be between 0 and " + MAX_RATING_AVERAGE);
         }
-
         if (!(0 <= complexityAverage && complexityAverage <= MAX_COMPLEXITY_AVERAGE)) {
             throw new IllegalArgumentException("Complexity average must be between 0 and " + MAX_COMPLEXITY_AVERAGE);
         }
@@ -80,7 +81,7 @@ public record BoardGame(
             throw new IllegalArgumentException("Line cannot be empty");
         }
 
-        String[] tokens = line.trim().split(";");
+        String[] tokens = line.trim().split(";", -1);
 
         if (tokens.length != TOKENS_PER_LINE) {
             throw new IllegalArgumentException("Line has invalid number of tokens");
@@ -104,7 +105,7 @@ public record BoardGame(
         tokens = Arrays.stream(tokens).map(String::trim).toArray(String[]::new);
 
         int id = Integer.parseInt(tokens[i++]);
-        String name = tokens[1];
+        String name = tokens[i++];
         int yearPublished = Integer.parseInt(tokens[i++]);
         int minPlayers = Integer.parseInt(tokens[i++]);
         int maxPlayers = Integer.parseInt(tokens[i++]);
@@ -125,7 +126,7 @@ public record BoardGame(
     }
 
     private static Set<String> collectionTokenToSet(String token) {
-        List<String> tokenAsList = Arrays.asList(token.split(", "));
+        List<String> tokenAsList = Arrays.asList(token.split(","));
 
         return tokenAsList.stream()
                 .map(String::trim)
